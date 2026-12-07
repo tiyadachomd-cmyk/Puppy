@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import app from '../api/webhook.js';
 import { toResult, todayInBangkok } from '../lib/claude.js';
 import { handleEvent } from '../lib/handler.js';
+import { parseSimple } from '../lib/simple.js';
 import { detectMediaType } from '../lib/line.js';
 import { MESSAGES } from '../lib/messages.js';
 
@@ -15,6 +16,17 @@ test('toResult: แปลงปี พ.ศ. แก้วันที่ผิด
   assert.equal(toResult({ ...TX, amount: 0 }, '2026-12-07').status, 'unreadable');
   assert.equal(toResult(null, '2026-12-07').status, 'unreadable');
   assert.equal(todayInBangkok(new Date('2026-12-06T18:00:00Z')), '2026-12-07');
+});
+
+test('โหมดฟรี: แยกข้อความง่ายๆ และไม่เดาเมื่อกำกวม', () => {
+  const coffee = parseSimple('กาแฟ 65', '2026-12-07').transaction;
+  assert.deepEqual([coffee.type, coffee.amount, coffee.category, coffee.note], ['รายจ่าย', 65, 'อาหาร', 'กาแฟ']);
+  const salary = parseSimple('เงินเดือนเข้า 25,000 บาท', '2026-12-07').transaction;
+  assert.deepEqual([salary.type, salary.amount], ['รายรับ', 25000]);
+  assert.equal(parseSimple('แท็กซี่ 120 เมื่อวาน', '2026-12-01').transaction.date, '2026-11-30');
+  assert.equal(parseSimple('ข้าว 50 กาแฟ 40', '2026-12-07').status, 'multiple');
+  assert.equal(parseSimple('ได้เงิน 2 หมื่น', '2026-12-07').status, 'not_transaction');
+  assert.equal(parseSimple('สวัสดี', '2026-12-07').status, 'not_transaction');
 });
 
 test('detectMediaType', () => {
